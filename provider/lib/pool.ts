@@ -1,0 +1,18 @@
+export type Miner = { address:string; shares:string; work:string; pending_atoms:string; matured_atoms:string; orphaned_atoms:string; paid_atoms:string; in_flight_atoms:string; owed_atoms:string; hashrate:Hashrate & {workers:Worker[]} };
+export type PoolBlock = { id:string; height:string; time:string; coinbase_atoms:string; pool_atoms:string; finder:string; status:string; credits:{address:string;amount_atoms:string}[] };
+export type Payout = { id:string; status:string; txid:string; created:string; fee_atoms:string; seen_height:string|null; entries:{address:string;amount_atoms:string}[] };
+export type Hashrate = {window_secs:string; shares:string; work:string; rate:string};
+export type Worker = {name:string; shares:string; work:string; rate:string; last_share:string};
+export type Stats = {hashrate:Hashrate & {miners:string}; shares:string; blocks:{pending:string; matured:string; orphaned:string}};
+export type Page<T> = {next_before:string|null} & T;
+export type Snapshot = { info:Record<string,string>; stats:Stats; miner:Miner|null; blocks:Page<{blocks:PoolBlock[]}>; payouts:Page<{payouts:Payout[]}>; checkedAt:string };
+export function amount(atoms:string|null|undefined){if(atoms==null)return '—';if(!/^\d+$/.test(atoms))return '—';const n=BigInt(atoms);return `${(n/BigInt(100000000)).toLocaleString('en-US')}.${(n%BigInt(100000000)).toString().padStart(8,'0')}`;}
+export function exactJSON(text:string){return JSON.parse(text.replace(/"(?:\\.|[^"\\])*"|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,(token,number)=>number?JSON.stringify(number):token));}
+export const demoAddress='dbx1q0038wda06tmcrzjzg5a46v2cj923rlus4ksm6k9ndlkat6zs8tys3er3qn';
+export const demoSnapshot:Snapshot={
+ info:{network:'bombyx-devnet',pool:'sample-pool',pool_address:'dbx1qs4vkd2vdchcs67mad9fw649eknqnvwd7janwfdqekshzz0v09k4qts2jsj',fee_bps:'100',share_shift:'4',window_factor:'2',chain_id:'sample-chain'},
+ stats:{shares:'6400',hashrate:{window_secs:'900',miners:'3',shares:'400',work:'0x10000',rate:'0x50'},blocks:{pending:'1',matured:'2',orphaned:'0'}},
+ miner:{address:demoAddress,shares:'2480',work:'0x90ac',pending_atoms:'320000000',matured_atoms:'18420000000',orphaned_atoms:'100000000',paid_atoms:'16000000000',in_flight_atoms:'1000000000',owed_atoms:'1420000000',hashrate:{window_secs:'900',shares:'160',work:'0x90ac',rate:'0x29',workers:[{name:'cpu-1',shares:'100',work:'0x6000',rate:'0x1b',last_share:'0'},{name:'',shares:'60',work:'0x30ac',rate:'0xe',last_share:'0'}]}},
+ blocks:{next_before:null,blocks:[{id:'504504'.repeat(16),height:'1284',time:'0',coinbase_atoms:'1000000000',pool_atoms:'10000000',finder:demoAddress,status:'pending',credits:[{address:demoAddress,amount_atoms:'120000000'}]},{id:'501501'.repeat(16),height:'1281',time:'0',coinbase_atoms:'1000000000',pool_atoms:'10000000',finder:demoAddress,status:'matured',credits:[{address:demoAddress,amount_atoms:'240000000'}]},{id:'4fd4fd'.repeat(16),height:'1277',time:'0',coinbase_atoms:'1000000000',pool_atoms:'10000000',finder:'dbx1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0s4ksjqr',status:'matured',credits:[{address:demoAddress,amount_atoms:'190000000'}]}]},
+ payouts:{next_before:null,payouts:[{id:'3',status:'broadcast',txid:'003003'.repeat(16),created:'0',fee_atoms:'1000',seen_height:'0',entries:[{address:demoAddress,amount_atoms:'1000000000'}]},{id:'2',status:'confirmed',txid:'002002'.repeat(16),created:'0',fee_atoms:'1000',seen_height:'1272',entries:[{address:demoAddress,amount_atoms:'8000000000'}]},{id:'1',status:'confirmed',txid:'001001'.repeat(16),created:'0',fee_atoms:'1000',seen_height:'1260',entries:[{address:demoAddress,amount_atoms:'8000000000'}]}]},checkedAt:'Illustrative snapshot'
+};
