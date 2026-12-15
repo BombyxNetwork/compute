@@ -2,7 +2,9 @@
 
 Independent Next.js + Tailwind provider workspace. `npm run dev` serves http://127.0.0.1:3007. Validate with `npm run typecheck` and `npm run build`.
 
-The default screen is disconnected. `/?demo` or Explore demo opens explicitly illustrative data. Overview exposes accepted shares, work, pending/matured credits, owed/in-flight/paid amounts, blocks and allocations. Rewards filters payout statuses. Worker setup copies reference or encrypted-pool command templates without running them. Connection accepts a public provider address only.
+The public dashboard reads provider summaries and order totals from the explorer, live capacity from the gateway and mining activity from the pool. Set `NEXT_PUBLIC_EXPLORER_URL`, `NEXT_PUBLIC_GATEWAY_URL` and `NEXT_PUBLIC_POOL_URL` before building to override the defaults. The setup command uses `NEXT_PUBLIC_GATEWAY_ENDPOINT` and `NEXT_PUBLIC_POOL_ENDPOINT`.
+
+Configuring `PROVIDER_STATUS_URL` or `BOMBYX_POOL_HTTP_URL` selects the local operator dashboard. `/?demo` or Explore demo opens explicitly illustrative data. Overview exposes accepted shares, work, pending/matured credits, owed/in-flight/paid amounts, blocks and allocations. Rewards filters payout statuses. Worker setup copies reference or encrypted-pool command templates without running them. Connection accepts a public provider address only.
 
 ## Local read-only pool integration
 

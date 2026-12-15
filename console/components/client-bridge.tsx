@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Batch, type BatchList, type Billing, type ClientFile, type Model, type Quote, atomsToBomx, errorMessage } from '@/lib/client';
-import { sites } from '@/lib/sites';
+import { Gateway } from './gateway';
+import { clientPath, loopbackOrigin } from '@/lib/bridge.mjs';
+import { sites, setup } from '@/lib/sites';
 import { ClientHttpError } from '@/lib/review';
 import { BatchReview } from './batch-review';
 
-export function ClientBridge() {
+export function ClientBridge({ proxy }: { proxy: boolean }) {
+  const storage = proxy ? 'bombyx-proxy' : 'bombyx-bridge';
+  const [bridge, setBridge] = useState('http://127.0.0.1:8090');
   const [keyInput, setKeyInput] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [models, setModels] = useState<Model[]>([]);
@@ -24,17 +28,38 @@ export function ClientBridge() {
   const [preview, setPreview] = useState('');
   const activeKey = useRef('');
 
+  useEffect(() => {
+    const saved = sessionStorage.getItem(storage);
+    if (saved) {
+      const { url, key } = JSON.parse(saved);
+      setBridge(url);
+      setKeyInput(key);
+    }
+  }, [storage]);
+
   const request = useCallback(async (path: string, init: RequestInit = {}, key = apiKey) => {
+    const [route, query] = path.split('?');
+    const target = clientPath(init.method || 'GET', route, new URLSearchParams(query));
+    if (!target) throw new Error('Unsupported client API route.');
+    const origin = loopbackOrigin(bridge);
+    if (!proxy && !origin) throw new Error('Enter a loopback bridge URL such as http://127.0.0.1:8090.');
     const headers = new Headers(init.headers);
     headers.set('Authorization', `Bearer ${key}`);
     if (typeof init.body === 'string') headers.set('Content-Type', 'application/json');
-    const response = await fetch(`/api/client/${path}`, { ...init, headers, cache: 'no-store' });
+    const url = proxy ? `/api/client/${target}` : `${origin}/v1/${target}`;
+    let response: Response;
+    try {
+      response = await fetch(url, { ...init, headers, cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(60000) });
+    } catch {
+      throw new Error('Cannot reach the bridge. Check the URL, run bombyx-client serve and allow local network access. Refresh batches before retrying a submission.');
+    }
+    if (response.status === 429) throw new ClientHttpError(429, 'Too many requests. Wait a minute before trying again.');
     if (!response.ok) {
       const data = await response.json().catch(() => null);
       throw new ClientHttpError(response.status, data?.error?.message || `Client bridge returned HTTP ${response.status}.`);
     }
     return response;
-  }, [apiKey]);
+  }, [apiKey, bridge, proxy]);
 
   async function run(label: string, work: () => Promise<void>) {
     if (busy) return;
@@ -51,16 +76,20 @@ export function ClientBridge() {
     event.preventDefault();
     await run('Connecting', async () => {
       const key = keyInput.trim();
-      const [modelData, fileData, billingData, batchData] = await Promise.all([
-        request('models', {}, key).then(r => r.json()), request('files', {}, key).then(r => r.json()),
+      if (!key.startsWith('bx-') || /\s/.test(key)) throw new Error('Enter the bx- key from bombyx-client keys create.');
+      const modelData = await (await request('models', {}, key)).json();
+      const [fileData, billingData, batchData] = await Promise.all([
+        request('files', {}, key).then(r => r.json()),
         request('billing', {}, key).then(r => r.json()), request('batches?limit=20', {}, key).then(r => r.json()),
       ]);
+      sessionStorage.setItem(storage, JSON.stringify({ url: bridge, key }));
       activeKey.current = key; setApiKey(key); setKeyInput(''); setModels(modelData.data); setFiles(fileData.data);
       setBilling(billingData); setBatches(batchData.data); setCursor(batchData.has_more ? batchData.last_id || batchData.data.at(-1)?.id || null : null);
       setNotice('Connected to your local client bridge.');
     });
   }
   function disconnect() {
+    sessionStorage.removeItem(storage);
     activeKey.current = ''; setApiKey(''); setKeyInput(''); setModels([]); setFiles([]); setFileId(''); setQuote(null); setBatch(null); setBatches([]); setBilling(null); setCursor(null); setPreview(''); setAction(null); setError(''); setNotice('Disconnected. The API key has been cleared from this workspace.');
   }
   const selectedId = batch?.id;
@@ -79,7 +108,12 @@ export function ClientBridge() {
             if (activeKey.current === apiKey) setBilling(nextBilling);
           }
         }
-      } catch (cause) { if (!stopped) setError(errorMessage(cause)); }
+      } catch (cause) { if (!stopped) {
+          setError(errorMessage(cause));
+          timer = setTimeout(poll, cause instanceof ClientHttpError && cause.status === 429 ? 60000 : 30000);
+        }
+        return;
+      }
       if (!stopped) timer = setTimeout(poll, 3000);
     };
     timer = setTimeout(poll, 3000);
@@ -109,7 +143,26 @@ export function ClientBridge() {
   return <div className="bridge-workspace">
     <div className="page-heading compact"><div><p className="eyebrow">Client bridge</p><h1>Run a batch.</h1><p>Upload OpenAI Batch JSONL, review the quote, and follow delivery and settlement.</p></div>{apiKey && <button className="secondary" disabled={disabled} onClick={disconnect}>Disconnect</button>}</div>
     {busy && <p className="notice" role="status">{busy}…</p>}{notice && <p className="notice" role="status">{notice}</p>}{error && <p className="validation" role="alert">{error}</p>}
-    {!apiKey ? <section className="panel bridge-section"><h2>Connect your local client</h2><p>Run <code>bombyx-client serve</code> on this console server’s loopback address, then enter its local API key. The key stays in page memory and is cleared when you disconnect or leave this page.</p><form className="bridge-connect" onSubmit={connect}><label htmlFor="client-api-key">Local API key</label><input id="client-api-key" type="password" autoComplete="off" value={keyInput} onChange={event => setKeyInput(event.target.value)} required placeholder="bx-…"/><button className="primary" disabled={disabled}>{busy || 'Connect'}</button></form></section> : <>
+    {!apiKey ? <>
+      <section className="panel bridge-section">
+        <h2>Connect your local client</h2>
+        <p>{proxy ? 'This self-hosted console forwards requests to its configured local bridge.' : 'Your browser connects directly to the bridge on this computer.'} Settings stay in this tab until you disconnect or close it.</p>
+        <form className="bridge-connect" onSubmit={connect}>
+          {!proxy && <><label htmlFor="bridge-url">Bridge URL</label>
+            <input id="bridge-url" type="url" disabled={disabled} required value={bridge} onChange={event => { setBridge(event.target.value); setKeyInput(''); }}/></>}
+          <label htmlFor="client-api-key">Local API key</label>
+          <input id="client-api-key" type="password" autoComplete="off" disabled={disabled} value={keyInput} onChange={event => setKeyInput(event.target.value)} required placeholder="bx-…"/>
+          <button className="primary" disabled={disabled}>{busy || 'Connect'}</button>
+          <button type="button" className="secondary" disabled={disabled} onClick={disconnect}>Clear key</button>
+        </form>
+        <details open={Boolean(error)}>
+          <summary>Set up bombyx-client</summary>
+          <p><a className="text-link" href={`${sites.docs}/guides/ai-service-customer`}>Install the client and prepare your wallet</a>. Use your own node, RPC cookie and wallet file. The command resolves {sites.gatewayEndpoint} with dig. Review the BOMX limits before starting.</p>
+          <pre>{setup}</pre>
+        </details>
+      </section>
+      <Gateway/>
+    </> : <>
       <div className="connection-banner"><span className="connection-mark"/><p><strong>Client bridge connected.</strong> Submission can open a funded order and authorize paid computation. All monetary values below are decimal atom strings.</p></div>
       <section className="panel bridge-section"><h2>1. Upload and quote</h2><p>Use one request per line with <code>custom_id</code>, <code>method: POST</code>, <code>url: /v1/chat/completions</code>, and <code>body.model/messages</code>. The bridge validates the file and quotes against the model manifest.</p>
         <details><summary>Available models and example input</summary>{models.length ? models.map(model => <div key={model.id}><strong>{model.id}</strong><pre>{JSON.stringify({ custom_id: 'request-1', method: 'POST', url: '/v1/chat/completions', body: { model: model.id, messages: [{ role: 'user', content: 'Hello' }] } })}</pre><details><summary>Model details</summary><pre>{JSON.stringify(model, null, 2)}</pre></details></div>) : <p>No models are available from the gateway.</p>}</details>

@@ -8,7 +8,7 @@ const labels:Record<View,string>={live:'Live batches',overview:'Local overview',
 function Icon({kind}:{kind:View|'plus'|'file'|'close'}) { return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">{kind==='overview'?<><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>:kind==='batches'?<><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></>:kind==='results'?<><path d="M5 3h10l4 4v14H5V3ZM14 3v5h5M8 12h8M8 16h6"/></>:kind==='orders'?<><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M8 11h8M8 15h5"/></>:kind==='plus'?<path d="M12 5v14M5 12h14"/>:kind==='close'?<path d="m6 6 12 12M18 6 6 18"/>:<><path d="M5 3h10l4 4v14H5V3ZM14 3v5h5"/></>}</svg>; }
 function download(name:string,text:string) { const url=URL.createObjectURL(new Blob([text],{type:'application/x-ndjson'})); const a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url); }
 function cleanName(name:string) { return name.trim().replace(/[^a-z0-9_-]+/gi,'-').slice(0,60)||'batch'; }
-export function Console() {
+export function Console({proxy}:{proxy:boolean}) {
  const [view,setView]=useState<View>('live');
  const [drafts,setDrafts]=useState<Draft[]>([]);
  const [ready,setReady]=useState(false);
@@ -47,9 +47,9 @@ export function Console() {
  return <div className="console-shell">
   <a href="#main" className="skip">Skip to content</a>
   <aside className="sidebar"><a className="brand" href={sites.home} aria-label="Bombyx home"><span className="brand-icon"/><span>bombyx</span></a><div className="workspace-label"><span className="workspace-icon">B</span><div>Compute console<small>Client bridge + local workspace</small></div></div><nav aria-label="Workspace">{(Object.keys(labels) as View[]).map(item=><button key={item} aria-current={view===item?'page':undefined} onClick={()=>go(item)}><Icon kind={item}/>{labels[item]}{item==='batches'&&drafts.length>0&&<span className="nav-count">{drafts.length}</span>}</button>)}</nav><div className="sidebar-bottom"><a href={`${sites.docs}/guides/ai-service-customer`}>Documentation</a><a href={sites.provider}>Provider console</a><a href={sites.explorer}>Block explorer</a></div></aside>
-  <div className="main-shell"><header className="topbar"><span>Workspace <span className="slash">/</span> <strong>{labels[view]}</strong></span><span className="local-badge">{view==='live'?'Client bridge':'Local files'}</span></header>
-  <main id="main">{view!=='live'&&<div className="connection-banner"><span className="connection-mark" aria-hidden="true"/><p><strong>Local worker files.</strong> This editor uses the worker text/out format. Use Live batches to upload OpenAI Batch JSONL to your client bridge.</p><a href={`${sites.docs}/guides/ai-service-customer`}>Read the guide</a></div>}
-  <div hidden={view!=='live'}><ClientBridge/></div>
+  <div className="main-shell"><header className="topbar"><span>Workspace <span className="slash">/</span> <strong>{labels[view]}</strong></span><span className="local-badge">{view==='live'?'Client bridge':view==='orders'?'Explorer':'Local files'}</span></header>
+  <main id="main">{view!=='live'&&view!=='orders'&&<div className="connection-banner"><span className="connection-mark" aria-hidden="true"/><p><strong>Local worker files.</strong> This editor uses the worker text/out format. Use Live batches to upload OpenAI Batch JSONL to your client bridge.</p><a href={`${sites.docs}/guides/ai-service-customer`}>Read the guide</a></div>}
+  <div hidden={view!=='live'}><ClientBridge proxy={proxy}/></div>
   {notice&&<div className="notice" role="status"><span>{notice}</span><button aria-label="Dismiss notification" onClick={()=>setNotice('')}><Icon kind="close"/></button></div>}
   {view==='overview'&&<>
     <div className="page-heading"><div><p className="eyebrow">Your compute workspace</p><h1>From an idea<br/>to useful work.</h1><p>Prepare your inputs. Inspect the output.<br/>Follow every order through settlement.</p></div><button className="primary" onClick={fresh}><Icon kind="plus"/>New batch</button></div>

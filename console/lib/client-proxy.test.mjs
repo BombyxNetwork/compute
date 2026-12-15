@@ -45,6 +45,8 @@ test('client proxy forwards multipart bytes, exact atom strings, and allowlisted
 });
 
 test('client proxy preserves download bytes and upstream authentication errors', async () => {
+  const previous = process.env.CLIENT_API_URL;
+  process.env.CLIENT_API_URL = 'http://localhost:8090';
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response(new Uint8Array([0, 255, 10]), { headers: { 'Content-Type': 'application/octet-stream' } });
   try {
@@ -52,7 +54,11 @@ test('client proxy preserves download bytes and upstream authentication errors',
     assert.deepEqual(new Uint8Array(await response.arrayBuffer()), new Uint8Array([0, 255, 10]));
     globalThis.fetch = async () => Response.json({ error: { message: 'Invalid key' } }, { status: 401 });
     assert.equal((await GET(request('billing', { headers: { Authorization: 'Bearer fixture-key' } }), context('billing'))).status, 401);
-  } finally { globalThis.fetch = originalFetch; }
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previous === undefined) delete process.env.CLIENT_API_URL;
+    else process.env.CLIENT_API_URL = previous;
+  }
 });
 
 test('reviewed quote becomes an exact BOMX spending cap without floating point', () => {
@@ -60,4 +66,16 @@ test('reviewed quote becomes an exact BOMX spending cap without floating point',
   assert.equal(atomsToBomx('1'), '0.00000001');
   assert.equal(atomsToBomx('900719925474099312345'), '9007199254740.99312345');
   assert.throws(() => atomsToBomx('1.1'));
+});
+
+test('hosted mode leaves the server proxy disabled', async t => {
+  const previous = process.env.CLIENT_API_URL;
+  delete process.env.CLIENT_API_URL;
+  const read = t.mock.method(globalThis, 'fetch', () => Response.json({}));
+  try {
+    assert.equal((await GET(request('billing', { headers: { Authorization: 'Bearer fixture-key' } }), context('billing'))).status, 503);
+    assert.equal(read.mock.callCount(), 0);
+  } finally {
+    if (previous !== undefined) process.env.CLIENT_API_URL = previous;
+  }
 });
