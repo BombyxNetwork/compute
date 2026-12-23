@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type Batch, type BatchList, type Billing, type ClientFile, type Model, type Quote, atomsToBomx, errorMessage } from '@/lib/client';
+import { type Batch, type BatchList, type Billing, type ClientFile, type Model, type Quote, atomsToBomx, closeOrder, errorMessage } from '@/lib/client';
 import { Gateway } from './gateway';
 import { clientPath, loopbackOrigin } from '@/lib/bridge.mjs';
 import { sites, setup } from '@/lib/sites';
@@ -72,6 +72,13 @@ export function ClientBridge({ proxy }: { proxy: boolean }) {
     setCursor(data.has_more ? data.last_id || data.data.at(-1)?.id || null : null);
   }
   async function getBilling() { setBilling(await (await request('billing')).json()); }
+  async function handleCloseOrder(order: string) {
+    if (!window.confirm('Close this order? The bridge stops using it, closes it at the latest receipt and refunds the rest after the challenge period.')) return;
+    await run('Closing order', async () => {
+      await closeOrder(request, order);
+      await getBilling();
+    });
+  }
   async function connect(event: React.FormEvent) {
     event.preventDefault();
     await run('Connecting', async () => {
@@ -183,7 +190,7 @@ export function ClientBridge({ proxy }: { proxy: boolean }) {
         })}>Confirm {action}</button><button className="secondary" disabled={disabled} onClick={() => setAction(null)}>Back</button></div></div>}
       </section>}
       {preview && <section className="panel bridge-section"><h2>Downloaded file preview</h2><pre>{preview}</pre><button className="secondary" onClick={() => setPreview('')}>Clear preview</button></section>}
-      {billing && <section className="panel"><div className="panel-heading"><h2>Billing · atoms</h2><button disabled={disabled} onClick={() => void run('Refreshing billing', getBilling)}>Refresh billing</button></div><div className="bridge-section"><dl><dt>Spendable wallet balance</dt><dd>{billing.wallet}</dd><dt>Settled</dt><dd>{billing.settled}</dd><dt>Authorized, unsettled</dt><dd>{billing.authorized_unsettled}</dd><dt>Refundable</dt><dd>{billing.refundable}</dd></dl><p>Refundable funds remain in orders. Retired orders require the local order CLI to start closing.</p></div><div className="table-wrap"><table><thead><tr><th>Order</th><th>State</th><th>Budget</th><th>Settled</th><th>Authorized, unsettled</th><th>Refundable</th></tr></thead><tbody>{billing.orders.map(order => <tr key={order.order}><td><a href={`${sites.explorer}/order/${order.order}`}>{order.order}</a></td><td>{order.disputing ? 'Disputing' : order.retired ? 'Retired' : order.open ? 'Open' : 'Closed'}</td><td>{order.budget}</td><td>{order.settled}</td><td>{order.authorized_unsettled}</td><td>{order.refundable}</td></tr>)}</tbody></table></div><div className="table-wrap"><table><thead><tr><th>Batch</th><th>Status</th><th>Quote (atoms)</th><th>Metered (atoms)</th></tr></thead><tbody>{billing.batches.map(item => <tr key={item.batch}><td>{item.batch}</td><td>{item.status}</td><td>{item.quote}</td><td>{item.metered}</td></tr>)}</tbody></table></div></section>}
+      {billing && <section className="panel"><div className="panel-heading"><h2>Billing · atoms</h2><button disabled={disabled} onClick={() => void run('Refreshing billing', getBilling)}>Refresh billing</button></div><div className="bridge-section"><dl><dt>Spendable wallet balance</dt><dd>{billing.wallet}</dd><dt>Settled</dt><dd>{billing.settled}</dd><dt>Authorized, unsettled</dt><dd>{billing.authorized_unsettled}</dd><dt>Refundable</dt><dd>{billing.refundable}</dd></dl><p>Refundable funds remain in orders. Closing an order refunds what is left after the challenge period.</p></div><div className="table-wrap"><table><thead><tr><th>Order</th><th>State</th><th>Budget</th><th>Settled</th><th>Authorized, unsettled</th><th>Refundable</th><th>Action</th></tr></thead><tbody>{billing.orders.map(order => <tr key={order.order}><td><a href={`${sites.explorer}/order/${order.order}`}>{order.order}</a></td><td>{order.disputing ? 'Disputing' : order.closing ? 'Closing' : order.retired ? 'Retired' : order.open ? 'Open' : 'Closed'}</td><td>{order.budget}</td><td>{order.settled}</td><td>{order.authorized_unsettled}</td><td>{order.refundable}</td><td>{order.open && !order.closing && !order.disputing && <button className="secondary" disabled={disabled} onClick={() => void handleCloseOrder(order.order)}>Close</button>}</td></tr>)}</tbody></table></div><div className="table-wrap"><table><thead><tr><th>Batch</th><th>Status</th><th>Quote (atoms)</th><th>Metered (atoms)</th></tr></thead><tbody>{billing.batches.map(item => <tr key={item.batch}><td>{item.batch}</td><td>{item.status}</td><td>{item.quote}</td><td>{item.metered}</td></tr>)}</tbody></table></div></section>}
     </>}
   </div>;
 }

@@ -1,6 +1,6 @@
 const routes = {
   GET: /^(models(?:\/[A-Za-z0-9._-]+)?|files(?:\/[A-Za-z0-9_-]+(?:\/content)?)?|batches(?:\/[A-Za-z0-9_-]+(?:\/review(?:\/content)?)?)?|billing)$/,
-  POST: /^(files|quotes|batches(?:\/[A-Za-z0-9_-]+\/(?:cancel|accept|dispute))?)$/,
+  POST: /^(files|quotes|orders\/[A-Za-z0-9_-]+\/close|batches(?:\/[A-Za-z0-9_-]+\/(?:cancel|accept|dispute))?)$/,
 };
 export function clientPath(method, path, query) {
   if (path.split('/').some(part => part === '.' || part === '..') || !Object.hasOwn(routes, method) || !routes[method].test(path)) return null;

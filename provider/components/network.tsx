@@ -110,7 +110,7 @@ export function Network() {
       </section>
       <section className="panel telemetry connection-form" id="setup">
         <h2>Become a provider</h2>
-        <p>Run qwen3-1.7b on a CPU. Prepare your model, keys and worker, then connect to {sites.gatewayEndpoint} and {sites.poolEndpoint}. This command uses dig to resolve both hosts.</p>
+        <p>Run qwen3.5-2b on a CPU. Prepare your model, keys and worker, then connect to {sites.gatewayEndpoint} and {sites.poolEndpoint}. This command uses dig to resolve both hosts.</p>
         <a className="secondary-button" href={`${sites.docs}/guides/ai-service-provider`}>AI service provider guide ↗</a>
         <div className="code-box"><pre>{command}</pre></div>
       </section>

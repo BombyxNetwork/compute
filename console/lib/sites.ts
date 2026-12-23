@@ -11,6 +11,6 @@ export const setup = `bombyx-client keys create --data client.d --label console
 bombyx-client serve --network bombyx-devnet-pouw --data client.d --key wallet.json:0 \\
   --rpc 127.0.0.1:18911 --rpc-cookie node.cookie \\
   --gateway "$(dig +short A ${sites.gatewayEndpoint.split(':')[0]} | head -n 1):${sites.gatewayEndpoint.split(':')[1]}" \\
-  --provider dbx1qun6sft3npfpl4gd0zxdslm7qd53y4k7dc0dvwq2nlv6vng039wvs9pv7j4 \\
+  --provider dbx1qrcv6gcjqjcjkemdlthsgkt7mrv9c5h9hplkhkqkuw4kqgyvsdprsdja65x \\
   --arbitrator dbx1qmnpdw9cn945a20uwx02jaard73kqx3t8auyg4wxtmxshxd3szaysqjqm9d \\
   --bond 2 --deposit 1 --max-penalty 1 --min-budget 8 --max-batch-price 6`;

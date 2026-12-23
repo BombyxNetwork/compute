@@ -16,6 +16,6 @@ function socket(endpoint: string) {
 
 export const command = `bombyx-gw provider work --network bombyx-devnet-pouw \\
   --gateway "${socket(sites.gatewayEndpoint)}" --key prov.key --dir prov.d \\
-  --cmd "bombyx-worker run --model ./qwen3-1.7b --max-output-tokens 512 \\
-  --pool ${socket(sites.poolEndpoint)} --pool-id dbx1qpv08lejtyr5wtznyqdqc5wmqdt4hwa7r2r4tntqsle0gmde8z78q9ulp4l \\
+  --cmd "bombyx-worker run --model ./qwen3.5-2b --max-output-tokens 512 \\
+  --pool ${socket(sites.poolEndpoint)} --pool-id dbx1qpj7j8wkvfzjl5me7qynue8ftv3g2y7jsjauudfucq5gg3qhggu9sf22mx3 \\
   --key miner.key --worker rig-a"`;
