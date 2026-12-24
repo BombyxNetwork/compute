@@ -18,5 +18,5 @@ export const command = `bombyx-gw provider work --network bombyx-devnet-pouw \\
   --gateway "${socket(sites.gatewayEndpoint)}" --key prov.key --dir prov.d \\
   --manifest qwen3.5-2b/manifest.json \\
   --cmd "bombyx-worker run --model \\"\\$BOMBYX_MODEL_DIR\\" \\
-  --pool ${socket(sites.poolEndpoint)} --pool-id dbx1qpj7j8wkvfzjl5me7qynue8ftv3g2y7jsjauudfucq5gg3qhggu9sf22mx3 \\
+  --pool ${socket(sites.poolEndpoint)} --pool-id dbx1q5ack3r97zecp6vuejehc7f8sadyx7yq2egc563wmasg9gaz5780qxcf2gr \\
   --key miner.key --worker rig-a"`;
