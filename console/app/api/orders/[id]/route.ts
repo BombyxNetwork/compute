@@ -3,7 +3,7 @@ const hash = /^[0-9a-f]{96}$/i;
 export async function GET(_request: Request, { params }: { params: Promise<{id:string}> }) {
  const {id} = await params;
  if (!hash.test(id)) return Response.json({error:'Enter a 96-character order ID.'},{status:400});
- const endpoint = process.env.EXPLORER_API_URL || process.env.NEXT_PUBLIC_EXPLORER_URL || 'https://explorer.devnet.bombyx.network';
+ const endpoint = process.env.EXPLORER_API_URL || process.env.NEXT_PUBLIC_EXPLORER_API || 'https://explorer-api.devnet.bombyx.network';
  try {
   const response = await fetch(`${endpoint.replace(/\/$/,'')}/api/order/${id}`,{cache:'no-store',signal:AbortSignal.timeout(6000),redirect:'error'});
   if (response.status === 429) return Response.json({error:'Too many lookups. Wait a minute before trying again.'},{status:429});

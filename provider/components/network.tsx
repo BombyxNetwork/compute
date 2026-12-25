@@ -31,7 +31,7 @@ function useRead<T>(url: string, refresh: number) {
 }
 
 function Account({ address, refresh, online, status }: { address: string; refresh: number; online?: OnlineProvider; status?: string }) {
-  const summary = useRead<Summary>(`${sites.explorer}/api/provider/${address}`, refresh);
+  const summary = useRead<Summary>(`${sites.explorerApi}/api/provider/${address}`, refresh);
   const miner = useRead<Miner>(`${sites.pool}/v1/miner/${address}`, refresh);
   return <section className="panel telemetry" aria-live="polite">
     <div className="panel-heading"><div><h2>Provider activity</h2>
@@ -52,8 +52,8 @@ export function Network() {
   const [address, setAddress] = useState('');
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
-  const index = useRead<{providers: Summary[]; truncated: boolean}>(`${sites.explorer}/api/providers`, refresh);
-  const orders = useRead<Orders>(`${sites.explorer}/api/order-stats`, refresh);
+  const index = useRead<{providers: Summary[]; truncated: boolean}>(`${sites.explorerApi}/api/providers`, refresh);
+  const orders = useRead<Orders>(`${sites.explorerApi}/api/order-stats`, refresh);
   const gateway = useRead<OnlineProvider[]>(`${sites.gateway}/v1/providers`, refresh);
   const pool = useRead<Stats>(`${sites.pool}/v1/stats`, refresh);
   const online = new Map(gateway.data?.map(row => [devnetAddress(row.provider), row]));

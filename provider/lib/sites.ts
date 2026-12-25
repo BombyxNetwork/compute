@@ -2,6 +2,7 @@ export const sites = {
   home: process.env.NEXT_PUBLIC_HOME_URL || 'https://bombyx.network',
   docs: process.env.NEXT_PUBLIC_DOCS_URL || 'https://docs.bombyx.network',
   explorer: process.env.NEXT_PUBLIC_EXPLORER_URL || 'https://explorer.devnet.bombyx.network',
+  explorerApi: (process.env.NEXT_PUBLIC_EXPLORER_API || 'https://explorer-api.devnet.bombyx.network').replace(/\/$/, ''),
   console: process.env.NEXT_PUBLIC_CONSOLE_URL || 'https://console.devnet.bombyx.network',
   gateway: process.env.NEXT_PUBLIC_GATEWAY_URL || 'https://gateway.devnet.bombyx.network',
   pool: process.env.NEXT_PUBLIC_POOL_URL || 'https://pool.devnet.bombyx.network',
