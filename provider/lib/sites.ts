@@ -1,3 +1,5 @@
+import devnetServices from '../../site-shared/devnet-services.json';
+
 export const sites = {
   home: process.env.NEXT_PUBLIC_HOME_URL || 'https://bombyx.network',
   docs: process.env.NEXT_PUBLIC_DOCS_URL || 'https://docs.bombyx.network',
@@ -19,5 +21,5 @@ export const command = `bombyx-gw provider work --network bombyx-devnet-pouw \\
   --gateway "${socket(sites.gatewayEndpoint)}" --key prov.key --dir prov.d \\
   --manifest qwen3.5-2b/manifest.json \\
   --cmd "bombyx-worker run --model \\"\\$BOMBYX_MODEL_DIR\\" \\
-  --pool ${socket(sites.poolEndpoint)} --pool-id dbx1q5ack3r97zecp6vuejehc7f8sadyx7yq2egc563wmasg9gaz5780qxcf2gr \\
+  --pool ${socket(sites.poolEndpoint)} --pool-id ${devnetServices.pool} \\
   --key miner.key --worker rig-a"`;

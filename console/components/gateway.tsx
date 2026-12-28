@@ -56,10 +56,10 @@ export function Gateway() {
     <section className="panel">
       <div className="panel-heading"><h2>Online providers</h2><a href={sites.provider}>Provider network ↗</a></div>
       {providerStatus ? <p className="bridge-section">{providerStatus}</p> :
-        <div className="table-wrap"><table><thead><tr><th>Provider</th><th>Workers</th><th>Idle</th><th>Queued</th></tr></thead>
+        <div className="table-wrap"><table className="provider-table"><thead><tr><th>Provider</th><th>Workers</th><th>Idle</th><th>Queued</th></tr></thead>
           <tbody>{providers.map(row => <tr key={row.provider}>
             <td><a href={`${sites.explorer}/provider/${row.provider}`} title={row.provider}>{row.provider.slice(0,12)}…{row.provider.slice(-8)}</a></td>
-            <td>{row.workers}</td><td>{row.idle}</td><td>{row.queued}</td>
+            <td data-label="Workers">{row.workers}</td><td data-label="Idle">{row.idle}</td><td data-label="Queued">{row.queued}</td>
           </tr>)}</tbody></table></div>}
     </section>
   </>;

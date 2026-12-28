@@ -99,12 +99,12 @@ export function Network() {
       <section className="panel telemetry">
         <div className="panel-heading"><div><h2>Providers</h2>
           <p>{index.status ? `Order index · ${index.status}` : index.data?.truncated ? 'Showing a subset of indexed providers.' : 'Select an address to see its activity.'}</p></div></div>
-        <div className="table-wrap"><table><thead><tr><th>Address</th><th>Workers</th><th>Idle</th><th>Queued</th><th>Last seen</th><th>Orders</th></tr></thead>
+        <div className="table-wrap"><table className="provider-table"><thead><tr><th>Address</th><th>Workers</th><th>Idle</th><th>Queued</th><th>Last seen</th><th>Orders</th></tr></thead>
           <tbody>{addresses.map(id => {
             const row = online.get(id);
             return <tr key={id}><td><a href="#lookup" title={id} onClick={() => select(id)}>{id.slice(0,12)}…{id.slice(-8)}</a></td>
-              <td>{row?.workers ?? '—'}</td><td>{row?.idle ?? '—'}</td><td>{row?.queued ?? '—'}</td>
-              <td>{row ? lastSeen(row.last_seen) : '—'}</td><td>{indexed.get(id)?.orders ?? '—'}</td></tr>;
+              <td data-label="Workers">{row?.workers ?? '—'}</td><td data-label="Idle">{row?.idle ?? '—'}</td><td data-label="Queued">{row?.queued ?? '—'}</td>
+              <td data-label="Last seen">{row ? lastSeen(row.last_seen) : '—'}</td><td data-label="Orders">{indexed.get(id)?.orders ?? '—'}</td></tr>;
           })}</tbody></table></div>
         {!addresses.length && index.data && gateway.data && <p className="footnote empty-workers">No providers listed.</p>}
       </section>
