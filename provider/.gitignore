@@ -1,0 +1,3 @@
+node_modules/
+.next/
+public/wasm/ferrochart_wasm_bg.wasm

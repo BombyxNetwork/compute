@@ -3,13 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/copy-ferrochart-wasm.mjs",
     "dev": "next dev --hostname 127.0.0.1 --port 3007",
+    "prebuild": "node scripts/copy-ferrochart-wasm.mjs",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1 --port 3007",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test lib/*.test.mjs"
   },
   "dependencies": {
+    "@ferrochart/core": "^0.9.0",
     "@scure/base": "2.0.0",
     "next": "^16.5.1",
     "react": "^19.3.1",

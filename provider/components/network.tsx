@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { devnetAddress } from '@/lib/address.mjs';
-import { amount, exactJSON, type Miner, type Stats } from '@/lib/pool';
+import { PoolBlocksChart } from '@/components/pool-blocks-chart';
+import { amount, exactJSON, type Miner, type Page, type PoolBlock, type Stats } from '@/lib/pool';
 import { lastSeen, type OnlineProvider } from '@/lib/status';
 import { command, sites } from '@/lib/sites';
 
@@ -56,6 +57,7 @@ export function Network() {
   const orders = useRead<Orders>(`${sites.explorerApi}/api/order-stats`, refresh);
   const gateway = useRead<OnlineProvider[]>(`${sites.gateway}/v1/providers`, refresh);
   const pool = useRead<Stats>(`${sites.pool}/v1/stats`, refresh);
+  const blocks = useRead<Page<{ blocks: PoolBlock[] }>>(`${sites.pool}/v1/blocks?limit=60`, refresh);
   const online = new Map(gateway.data?.map(row => [devnetAddress(row.provider), row]));
   const indexed = new Map(index.data?.providers.map(row => [row.address, row]));
   const addresses = Array.from(new Set([...online.keys(), ...indexed.keys()])).filter((key): key is string => Boolean(key));
@@ -87,6 +89,15 @@ export function Network() {
         <div><small>Pool shares</small><strong>{pool.status || pool.data?.shares}</strong>
           {pool.data && <small>{pool.data.hashrate.miners} active {pool.data.hashrate.miners === '1' ? 'miner' : 'miners'} · {pool.data.blocks.pending} blocks pending</small>}</div>
       </div></section>
+      <PoolBlocksChart
+        blocks={blocks.data?.blocks ?? []}
+        highlightAddress={address || undefined}
+        loading={blocks.status === 'Loading…'}
+        title={address ? 'Provider block credits' : 'Pool block activity'}
+        subtitle={address
+          ? `Per-block BOMX credited to ${address.slice(0, 12)}…${address.slice(-8)} across recent pool blocks`
+          : 'Recent Devnet pool blocks · select a provider below to inspect per-block BOMX credits'}
+      />
       <section className="panel telemetry connection-form" id="lookup">
         <form onSubmit={event => { event.preventDefault(); select(draft); }}>
           <label htmlFor="provider-address">Provider address</label>
