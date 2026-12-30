@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Batch, type BatchList, type Billing, type ClientFile, type Model, type Quote, atomsToBomx, closeOrder, errorMessage } from '@/lib/client';
+import { endpointForKind } from '@/lib/catalog';
 import { Gateway } from './gateway';
 import { clientPath, loopbackOrigin } from '@/lib/bridge.mjs';
 import { sites, setup } from '@/lib/sites';
@@ -26,6 +27,7 @@ export function ClientBridge({ proxy }: { proxy: boolean }) {
   const [notice, setNotice] = useState('');
   const [action, setAction] = useState<'cancel' | null>(null);
   const [preview, setPreview] = useState('');
+  const [forbidPlain, setForbidPlain] = useState(false);
   const activeKey = useRef('');
 
   useEffect(() => {
@@ -176,8 +178,13 @@ export function ClientBridge({ proxy }: { proxy: boolean }) {
         <div className="bridge-actions"><input type="file" accept=".jsonl,.txt,application/jsonl" aria-label="Upload OpenAI batch JSONL" disabled={disabled} onChange={event => { void uploadFile(event.target.files?.[0]); event.target.value = ''; }}/><button className="secondary" disabled={disabled} onClick={() => void run('Refreshing files', async () => setFiles((await (await request('files')).json()).data))}>Refresh files</button></div>
         <label htmlFor="client-input-file">Uploaded input file</label><select id="client-input-file" value={fileId} disabled={disabled} onChange={event => { setFileId(event.target.value); setQuote(null); }}><option value="">Select a batch input file</option>{files.filter(file => file.purpose === 'batch').map(file => <option key={file.id} value={file.id}>{file.filename} · {file.bytes} bytes · {file.id}</option>)}</select>
         <div className="bridge-actions"><button className="secondary" disabled={disabled || !fileId} onClick={() => void downloadFile(fileId)}>Download input</button><button className="primary" disabled={disabled || !fileId} onClick={() => void run('Quoting', async () => { setQuote(null); setQuote(await (await request('quotes', { method: 'POST', body: JSON.stringify({ input_file_id: fileId }) })).json()); })}>Get quote</button></div>
-        {quote && <div className="bridge-quote"><h3>2. Review and submit</h3><dl><dt>Model</dt><dd>{quote.model}</dd><dt>Manifest</dt><dd><code>{quote.manifest}</code></dd><dt>Requests / micro-batches</dt><dd>{quote.lines} / {quote.micro_batches}</dd><dt>Input / maximum output tokens</dt><dd>{quote.input_tokens} / {quote.max_output_tokens}</dd><dt>Quoted maximum</dt><dd>{quote.max_price} atoms</dd></dl><p>Submitting authorizes paid work up to this quoted maximum. The client also enforces its configured spending limit.</p><button className="primary" disabled={disabled} onClick={() => void run('Submitting', async () => {
-          const result: Batch = await (await request('batches', { method: 'POST', body: JSON.stringify({ input_file_id: fileId, endpoint: '/v1/chat/completions', completion_window: '24h', metadata: { max_price: atomsToBomx(quote.max_price) } }) })).json();
+        {quote && <div className="bridge-quote"><h3>2. Review and submit</h3><dl><dt>Model</dt><dd>{quote.model}</dd><dt>Manifest</dt><dd><code>{quote.manifest}</code></dd><dt>Requests / micro-batches</dt><dd>{quote.lines} / {quote.micro_batches}</dd><dt>Input / maximum output tokens</dt><dd>{quote.input_tokens} / {quote.max_output_tokens}</dd><dt>Quoted maximum</dt><dd>{quote.max_price} atoms</dd></dl><label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.75rem' }}><input type="checkbox" checked={forbidPlain} disabled={disabled} onChange={e => setForbidPlain(e.target.checked)}/>Forbid plain shares (require local ZK proof on provider)</label><p>Submitting authorizes paid work up to this quoted maximum. The client also enforces its configured spending limit.</p><button className="primary" disabled={disabled} onClick={() => void run('Submitting', async () => {
+          const matchedModel = models.find(m => m.id === quote.model);
+          const kind = (matchedModel?.bombyx as { kind?: string } | undefined)?.kind;
+          const endpoint = endpointForKind(kind);
+          const metadata: Record<string, string> = { max_price: atomsToBomx(quote.max_price) };
+          if (forbidPlain) metadata.plain_shares = 'forbid';
+          const result: Batch = await (await request('batches', { method: 'POST', body: JSON.stringify({ input_file_id: fileId, endpoint, completion_window: '24h', metadata }) })).json();
           setBatch(result); setBatches(old => [result, ...old.filter(item => item.id !== result.id)]); setQuote(null); setAction(null); setPreview(''); setNotice(`Submitted ${result.id}.`);
         })}>Submit paid batch</button></div>}
       </section>
