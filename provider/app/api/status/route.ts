@@ -8,7 +8,9 @@ const RATE_MAP_CAP = 4_096;
 const hits = new Map<string, number[]>();
 
 function allowRate(request: Request): boolean {
-  const ip = request.headers.get('x-bombyx-ip')?.trim() || request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || 'local';
+  const trustProxy = process.env.TRUST_PROXY === 'true';
+  const raw = trustProxy ? request.headers.get('x-bombyx-ip')?.trim() : undefined;
+  const ip = raw && /^[0-9a-fA-F:.]{3,45}$/.test(raw) ? raw : 'local';
   const now = Date.now();
   if (!hits.has(ip) && hits.size >= RATE_MAP_CAP) {
     for (const [k, ts] of hits) {
@@ -37,7 +39,9 @@ export async function GET(request: Request) {
   const resource = new URL(request.url).searchParams.get('resource') ?? 'identity';
   const mined = resource === 'mined';
   if (!mined && !Object.hasOwn(paths, resource)) return Response.json({ error: 'Unknown status resource.' }, { status: 400, headers });
-  if (!mined && (request.headers.has('x-bombyx-ip') || request.headers.has('x-forwarded-for'))) {
+  const host = (request.headers.get('host') ?? '').split(':')[0]?.toLowerCase() ?? '';
+  const isLoopbackHost = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  if (!mined && (!isLoopbackHost || request.headers.has('x-bombyx-ip') || request.headers.has('x-forwarded-for'))) {
     return Response.json({ error: 'Local provider status is restricted to direct loopback access.' }, { status: 403, headers });
   }
   const address = new URL(request.url).searchParams.get('address');
