@@ -2,10 +2,44 @@ import { isProviderAddress } from '../../../lib/address.mjs';
 const paths = { identity: '/v1/identity', stats: '/v1/provider/stats', providers: '/v1/providers' } as const;
 const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX = 60;
+const RATE_MAP_CAP = 4_096;
+const hits = new Map<string, number[]>();
+
+function allowRate(request: Request): boolean {
+  const ip = request.headers.get('x-bombyx-ip')?.trim() || request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || 'local';
+  const now = Date.now();
+  if (!hits.has(ip) && hits.size >= RATE_MAP_CAP) {
+    for (const [k, ts] of hits) {
+      if (ts.length === 0 || now - ts[ts.length - 1]! >= RATE_WINDOW_MS) hits.delete(k);
+    }
+    if (hits.size >= RATE_MAP_CAP) {
+      let evict = Math.max(1, RATE_MAP_CAP >> 3);
+      for (const k of hits.keys()) {
+        hits.delete(k);
+        if (--evict <= 0) break;
+      }
+    }
+  }
+  const recent = (hits.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (recent.length >= RATE_MAX) {
+    hits.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  hits.set(ip, recent);
+  return true;
+}
+
 export async function GET(request: Request) {
+  if (!allowRate(request)) return Response.json({ error: 'Too many requests.' }, { status: 429, headers });
   const resource = new URL(request.url).searchParams.get('resource') ?? 'identity';
   const mined = resource === 'mined';
   if (!mined && !Object.hasOwn(paths, resource)) return Response.json({ error: 'Unknown status resource.' }, { status: 400, headers });
+  if (!mined && (request.headers.has('x-bombyx-ip') || request.headers.has('x-forwarded-for'))) {
+    return Response.json({ error: 'Local provider status is restricted to direct loopback access.' }, { status: 403, headers });
+  }
   const address = new URL(request.url).searchParams.get('address');
   if (mined && !isProviderAddress(address ?? '')) return Response.json({ error: 'Missing or invalid provider address.' }, { status: 400, headers });
   const configured = mined ? process.env.EXPLORER_API_URL ?? 'http://127.0.0.1:8094' : process.env.PROVIDER_STATUS_URL;
