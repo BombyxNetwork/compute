@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { isProviderAddress } from '../../../lib/address.mjs';
 import { exactJSON } from '@/lib/pool';
 
@@ -8,9 +9,28 @@ const hits = new Map<string, number[]>();
 const GLOBAL_CACHE_TTL_MS = 3_000;
 const globalCache = new Map<string, { at: number; value: unknown }>();
 
+function normalizeIp(raw: string | null | undefined): string | null {
+  const s = (raw ?? '').trim().replace(/^\[|\]$/g, '').split('%')[0] ?? '';
+  const kind = isIP(s);
+  if (kind === 4) return s;
+  if (kind !== 6) return null;
+  const lower = s.toLowerCase();
+  if (lower.startsWith('::ffff:')) {
+    const v4 = lower.slice(7);
+    if (isIP(v4) === 4) return v4;
+  }
+  const [l, r] = lower.split('::');
+  const left = l ? l.split(':') : [];
+  const right = r !== undefined ? (r ? r.split(':') : []) : [];
+  const fill = r !== undefined ? 8 - left.length - right.length : 0;
+  if (fill < 0 || (r === undefined && left.length !== 8)) return lower;
+  const groups = [...left, ...Array(fill).fill('0'), ...right].map((g) => parseInt(g || '0', 16).toString(16));
+  return groups.slice(0, 4).join(':') + '::/64';
+}
+
 function allowRate(request: Request): boolean {
   const trustProxy = process.env.TRUST_PROXY === 'true';
-  const ip = (trustProxy ? request.headers.get('x-bombyx-ip')?.trim() : null) || 'local';
+  const ip = (trustProxy ? normalizeIp(request.headers.get('x-bombyx-ip')) : null) || 'local';
   const now = Date.now();
   if (!hits.has(ip) && hits.size >= RATE_MAP_CAP) {
     for (const [k, ts] of hits) {

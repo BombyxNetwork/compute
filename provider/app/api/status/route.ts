@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { isProviderAddress } from '../../../lib/address.mjs';
 const paths = { identity: '/v1/identity', stats: '/v1/provider/stats', providers: '/v1/providers' } as const;
 const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
@@ -7,10 +8,33 @@ const RATE_MAX = 60;
 const RATE_MAP_CAP = 4_096;
 const hits = new Map<string, number[]>();
 
-function allowRate(request: Request): boolean {
+function normalizeIp(raw: string | null | undefined): string | null {
+  const s = (raw ?? '').trim().replace(/^\[|\]$/g, '').split('%')[0] ?? '';
+  const kind = isIP(s);
+  if (kind === 4) return s;
+  if (kind !== 6) return null;
+  const lower = s.toLowerCase();
+  if (lower.startsWith('::ffff:')) {
+    const v4 = lower.slice(7);
+    if (isIP(v4) === 4) return v4;
+  }
+  const [l, r] = lower.split('::');
+  const left = l ? l.split(':') : [];
+  const right = r !== undefined ? (r ? r.split(':') : []) : [];
+  const fill = r !== undefined ? 8 - left.length - right.length : 0;
+  if (fill < 0 || (r === undefined && left.length !== 8)) return lower;
+  const groups = [...left, ...Array(fill).fill('0'), ...right].map((g) => parseInt(g || '0', 16).toString(16));
+  return groups.slice(0, 4).join(':') + '::/64';
+}
+
+function clientIp(request: Request): { key: string; raw: string | null } {
   const trustProxy = process.env.TRUST_PROXY === 'true';
-  const raw = trustProxy ? request.headers.get('x-bombyx-ip')?.trim() : undefined;
-  const ip = raw && /^[0-9a-fA-F:.]{3,45}$/.test(raw) ? raw : 'local';
+  const raw = trustProxy ? request.headers.get('x-bombyx-ip')?.trim() || null : null;
+  const norm = normalizeIp(raw);
+  return { key: norm ?? 'local', raw: norm ? raw : null };
+}
+
+function allowRate(ip: string): boolean {
   const now = Date.now();
   if (!hits.has(ip) && hits.size >= RATE_MAP_CAP) {
     for (const [k, ts] of hits) {
@@ -35,12 +59,14 @@ function allowRate(request: Request): boolean {
 }
 
 export async function GET(request: Request) {
-  if (!allowRate(request)) return Response.json({ error: 'Too many requests.' }, { status: 429, headers });
+  const { key, raw: forwardedIp } = clientIp(request);
+  if (!allowRate(key)) return Response.json({ error: 'Too many requests.' }, { status: 429, headers });
   const resource = new URL(request.url).searchParams.get('resource') ?? 'identity';
   const mined = resource === 'mined';
   if (!mined && !Object.hasOwn(paths, resource)) return Response.json({ error: 'Unknown status resource.' }, { status: 400, headers });
-  const host = (request.headers.get('host') ?? '').split(':')[0]?.toLowerCase() ?? '';
-  const isLoopbackHost = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  let hostname = '';
+  try { hostname = new URL('http://' + (request.headers.get('host') ?? '')).hostname.toLowerCase(); } catch {}
+  const isLoopbackHost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]' || hostname === '::1';
   if (!mined && (!isLoopbackHost || request.headers.has('x-bombyx-ip') || request.headers.has('x-forwarded-for'))) {
     return Response.json({ error: 'Local provider status is restricted to direct loopback access.' }, { status: 403, headers });
   }
@@ -60,8 +86,10 @@ export async function GET(request: Request) {
   }
   try {
     const path = mined ? `/api/address/${encodeURIComponent(address!)}` : paths[resource as keyof typeof paths];
+    const upstreamHeaders: Record<string, string> = mined ? {} : { Authorization: `Bearer ${token}` };
+    if (mined && forwardedIp) upstreamHeaders['X-Bombyx-IP'] = forwardedIp;
     const upstream = await fetch(new URL(path, base), {
-      headers: mined ? {} : { Authorization: `Bearer ${token}` }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000),
+      headers: upstreamHeaders, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000),
     });
     const body = await upstream.arrayBuffer();
     if (!upstream.ok) {
