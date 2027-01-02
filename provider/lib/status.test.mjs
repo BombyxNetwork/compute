@@ -5,7 +5,7 @@ import { GET } from '../app/api/status/route.ts';
 import { exactJSON, amount, demoAddress } from './pool.ts';
 import { lastSeen } from './status.ts';
 
-const request = resource => new Request(`http://localhost:3007/api/status?resource=${resource}`, { headers: { Authorization: 'Bearer browser-token' } });
+const request = resource => new Request(`http://localhost:3007/api/status?resource=${resource}`, { headers: { Host: 'localhost:3007', Authorization: 'Bearer browser-token' } });
 async function withProxy(run) {
   const previous = { fetch: globalThis.fetch, url: process.env.PROVIDER_STATUS_URL, token: process.env.PROVIDER_STATUS_TOKEN, explorer: process.env.EXPLORER_API_URL };
   process.env.PROVIDER_STATUS_URL = 'http://127.0.0.1:23126';
